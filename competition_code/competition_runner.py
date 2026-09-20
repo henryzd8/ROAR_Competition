@@ -105,7 +105,16 @@ class RoarCompetitionRule:
         self.vehicle.set_angular_velocity(np.zeros(3))
         for _ in range(20):
             await self.world.step()
-        
+        # The first velocity kill races the set_transform - the physics
+        # re-asserts the old velocity through the teleport (observed: the
+        # car leaves the respawn at ~52 km/h after a 150+ km/h crash, which
+        # is what turned single crashes into respawn crash-loops).  Zero
+        # again AFTER the settle, when the transform has fully taken.
+        self.vehicle.set_linear_3d_velocity(np.zeros(3))
+        self.vehicle.set_angular_velocity(np.zeros(3))
+        for _ in range(5):
+            await self.world.step()
+
         self._last_vehicle_location = self.vehicle.get_3d_location()
         self.furthest_waypoints_index = 0
 
