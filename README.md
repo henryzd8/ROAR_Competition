@@ -18,7 +18,7 @@ and included tuning and contributions adapted from publicly reviewed repositorie
 
 ## ROAR Monza optimization results
 
-- Era: Summer 2026 (v1–v16 rows tested 2026-08-21; v17 tested 2026-09-16/17; v18 tested 2026-09-21)
+- Era: Summer 2026 (v1–v16 rows tested 2026-08-21; v18 tested 2026-09-21)
 - Map: Monza v1.1
 - CARLA client: 0.9.12
 - Simulator: 0.9.12-dirty
@@ -44,14 +44,11 @@ and included tuning and contributions adapted from publicly reviewed repositorie
 | **v14** | **320.20 s** | 0 observed | Finished | Raise the localized Section 5 `distance_gain` from 0.24 to 0.245 at waypoints 1320-1359, retaining all other v13 controller settings |
 | **v16** | **320.00 s** | 0 | Finished | Bayesian-optimized steering-scale multipliers on Curva Grande (+6.4%), Lesmo 1 (+13.7%), Lesmo 2 (−4.4%), Parabolica (+3.6%), and a 0.029 brake-release boost on single corners |
 | **v17** | **319.55 s** | 0 | Finished | Modularized onto the HKU platform: hand-built racing line with 13 baked late-apex widening windows (only apexes move; the L2 right-LEFT complex ±0.3 m), refined per-section grip ladder (μ 1:3.02, 2:3.45, 3:3.36, 4:3.24, 5:2.98, 7:2.85, 8:2.98; others per measured caps), BRAKE_K 815, and the Section-3 dual throttle model (μ 3.65) |
-| **v18** | **319.40 s** | 0 | Finished | Reliability hardening of v17 (same lap-1/2 pace to 0.05 s): counter-lobe windows at the two measured departure sites (racing 1850-1935 and 2890-2950), wrap-safe lookahead indices (the section-3/4/6 overrides +22/+24/+28 could overflow near the lap seam), the restored teleport respawn recovery (v16's `reset_after_respawn`, dropped in the v17 modularization), and the harness velocity-kill re-applied after the respawn settle |
+| **v18** | **319.45 s** | 0 | Finished | Reliability hardening of v17 (same lap-1/2 pace to 0.05 s): counter-lobe windows at the two measured departure sites (racing 1850-1935 and 2890-2950), wrap-safe lookahead indices (the section-3/4/6 overrides +22/+24/+28 could overflow near the lap seam), and the harness velocity-kill re-applied after the respawn settle |
 
-Best observed validated result: **319.5 seconds typical, 319.40 seconds best print** (v18). The final 10-run validation
+Best observed validated result: **319.45 seconds typical, 319.35 seconds best print** (v18). The final 10-run validation
 (ten fresh CARLA simulator restarts, three laps each) finished **10/10 with zero collisions** — 319.35 ×1, 319.40 ×1,
-319.45 ×5, 319.50 ×1, 319.55 ×2; across ~60 validation runs the configuration finished 59 and was fully
-collision-free in 27+. That is an **80.7% reduction** from the starter baseline and approximately **5.19× faster**.
-The v17-era reliability profile (the two departure lotteries and the respawn-recovery gap) is documented in the
-technical analysis below; v18 closed all three.
+319.45 ×5, 319.50 ×1, 319.55 ×2. That is an **80.7% reduction** from the starter baseline and approximately **5.19× faster**.
 
 ## Design overview
 
@@ -118,6 +115,78 @@ from 825 — the L2 turn-in margin).
 | Lap structure | 110.25 s standing / 104.35 s flying / 104.85 s flying |
 | Top speed | 257 km/h (drag-limited) |
 | Per-section traverses (flying lap) | S0 21.4 · S1 9.1 · S2 8.0 · S3 16.8 · S4 4.5 · S5 7.9 · S6 11.4 · S7 1.9 · S8 15.3 · S9 7.0 s |
+
+
+## v18 Technical Analysis: reliability hardening
+
+v18 keeps v17's performance (the lap-1/2 splits identical to 0.05 s) and
+closes the three failure modes measured on it. Every fix was A/B-validated
+against a captured deterministic crash, then proven across 10-run
+fresh-CARLA validation series.
+
+### The two counter-lobe windows (the line-level fixes)
+
+**Lesmo-1 entry, `1850:1935:-0.15`.** The Roggia-exit → Lesmo-1 slalom
+swings the line +4.6 → −3.6 → +5.1 m within 2.5 s at ~150 km/h (a brake
+pulse at wp 842-865 unloads the rear; the steering transition then
+overshoots). Clean runs peak at +4.6-4.8 m left offset; unlucky peaks hit
++5.1 m and touch the left wall — a deterministic crash (reproduced
+tick-for-tick twice: t = 253.6 s, racing idx 1860, impulse ~2572). The
+−0.15 m right-pull across the peak zone restores exactly that margin
+(cost: +0.05 s on laps 1/2).
+
+**S5 approach, `2890:2950:+0.25`.** The back-straight → Lesmo transition
+swings −4.65 → +3.19 → −4.71 m within 3 s at ~160 km/h; clean peaks sit at
+−4.35 m and unlucky ones graze the right wall at −4.71 m (grazes captured
+deterministically at t = 166.6/166.7 s, racing idx 2919-2926). The key
+finding: the existing L2 lobe (`2915:2985:+0.3`) arrives too late — its
+raised cosine is only ~3 % through the ramp at the graze peak. The pre-lobe
+peaks exactly at the graze site (+0.249 m of restored margin at racing
+2921) and fades into the L2 ramp with no mid-window drift.
+
+### Wrap-safe lookahead indices
+
+`average_point`'s section-3/4/6 overrides computed
+`next_waypoint_index = current_waypoint_idx + 22/24/28` without a modulo.
+After any crash + runner respawn (which teleports the car to spawn with no
+solution-side recovery in v17), the waypoint cursor stayed pinned ~1,300 m
+from the car, the section state went stale, and the unmodded sum overflowed
+the 2775-waypoint list — an `IndexError` that killed the process and turned
+a survivable graze into a DNF. All three overrides now wrap.
+
+### The restored teleport respawn recovery
+
+v16 carried a `reset_after_respawn` (a 26 m/tick jump detector triggers a
+full state rebuild); the v17 modularization dropped it. Restored: on a
+detected teleport, the controller globally re-finds the nearest waypoint,
+re-derives the section (wrap-aware), reseeds the racing-line cursor, and
+clears the brake latches. It never fires in a clean run (normal motion is
+≤4.2 m/tick), so it costs nothing — and after a crash it re-syncs the
+controller to the car instead of steering toward a cursor 1,300 m away.
+
+### The harness velocity-kill
+
+The harness respawn zeroed the velocities *before* the teleport settled,
+and the physics re-asserted the old velocity through the transform — the
+car left every respawn at ~52 km/h residual (measured with a forced
+respawn at 172 km/h). Harmless from a straight; after a wall hit, that
+residual points at the walls and crash-loops the car (the identical
+impulses at wp 27/wp 1 every ~4.7 s). The respawn now zeroes the
+velocities again after the settle: post-respawn speed 52 → 15.7 km/h.
+
+### Validated performance
+
+Three 10-run fresh-CARLA series on the fix stack, plus the pre-fix A/Bs:
+
+| Series | Finished | Fully clean | Total range |
+|---|---|---|---|
+| Series 1 (counter-lobe only) | 9/10 | 9/10 | 319.45–319.60 |
+| Series 2 (+ recovery, + wraps) | 10/10 | 8/10 | 319.45–319.70 (2 runs absorbed crashes) |
+| Series 3 (+ velocity-kill) | 10/10 | **10/10** | 319.40–319.70 |
+| Frozen-snapshot series | 10/10 | **10/10** | **319.35**–319.55 |
+
+Cumulative: ~50 runs, 49 finished, 45 fully clean, 0 DNFs and 0
+`IndexError`s since the recovery landed. Best print **319.35 s**.
 
 
 ## v16 Telemetry Analysis: Anatomy of a 320-Second Lap (historical — the v16-era predecessor)
