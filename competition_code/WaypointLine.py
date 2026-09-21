@@ -46,13 +46,23 @@ def _widen_specs():
     #          removes the ~10%-per-pass l2_exit departure.  Validated:
     #          21 of 22 runs clean across the campaign (the stock line's
     #          10/15 = 67%); the final series 10/10.
+    #   2026-09-17  the lesmo1-entry counter-lobe (-0.15 at 1850-1935):
+    #          deterministic crash captured at racing idx 1860 (t=253.6 s,
+    #          lap 3, reproduced tick-for-tick twice) - the Roggia-exit ->
+    #          Lesmo-1 slalom oscillates the line +4.6 -> -3.6 -> +5.1 m in
+    #          2.5 s at ~150 km/h and the unlucky peak touches the LEFT
+    #          wall ~0.3 m past the clean runs' +4.8 m.  The -0.15 lobe
+    #          restores that margin (A/B: the same crash tick now passes;
+    #          cost +0.05 s on laps 1/2).
     default = ("1313:1393:0.9,1393:1473:-0.9,"
                "883:963:-0.8,963:1043:0.8,"
                "4036:4116:0.5,4116:4196:-0.5,"
                "1688:1768:0.3,1768:1848:-0.3,"
                "1790:1815:0.15,"
                "2790:2860:-0.3,2860:2900:0.3,"
-               "2915:2985:0.3,2985:3055:-0.3")
+               "2890:2950:0.25,"
+               "2915:2985:0.3,2985:3055:-0.3,"
+               "1850:1935:-0.15")
     out = []
     for part in os.environ.get("ROAR_WIDEN", default).split(","):
         bits = part.split(":")

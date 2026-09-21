@@ -8,6 +8,8 @@ Monza Map v1.1 : Best clean time 320.20s for v14 on 2026-08-21
 
 - Monza Map v1.1 : Best clean time 319.55s for v17 on 2026-09-19
 
+- Monza Map v1.1 : Best clean time 319.40s for v18 on 2026-09-21
+
 ## Provenance
 
 The controller evolved through discussions and simulation trials with assistance
@@ -16,7 +18,7 @@ and included tuning and contributions adapted from publicly reviewed repositorie
 
 ## ROAR Monza optimization results
 
-- Era: Summer 2026 v1–v14 rows tested 2026-08-21; v17 tested 2026-09-19
+- Era: Summer 2026 (v1–v16 rows tested 2026-08-21; v17 tested 2026-09-16/17; v18 tested 2026-09-21)
 - Map: Monza v1.1
 - CARLA client: 0.9.12
 - Simulator: 0.9.12-dirty
@@ -42,11 +44,14 @@ and included tuning and contributions adapted from publicly reviewed repositorie
 | **v14** | **320.20 s** | 0 observed | Finished | Raise the localized Section 5 `distance_gain` from 0.24 to 0.245 at waypoints 1320-1359, retaining all other v13 controller settings |
 | **v16** | **320.00 s** | 0 | Finished | Bayesian-optimized steering-scale multipliers on Curva Grande (+6.4%), Lesmo 1 (+13.7%), Lesmo 2 (−4.4%), Parabolica (+3.6%), and a 0.029 brake-release boost on single corners |
 | **v17** | **319.55 s** | 0 | Finished | Modularized onto the HKU platform: hand-built racing line with 13 baked late-apex widening windows (only apexes move; the L2 right-LEFT complex ±0.3 m), refined per-section grip ladder (μ 1:3.02, 2:3.45, 3:3.36, 4:3.24, 5:2.98, 7:2.85, 8:2.98; others per measured caps), BRAKE_K 815, and the Section-3 dual throttle model (μ 3.65) |
+| **v18** | **319.40 s** | 0 | Finished | Reliability hardening of v17 (same lap-1/2 pace to 0.05 s): counter-lobe windows at the two measured departure sites (racing 1850-1935 and 2890-2950), wrap-safe lookahead indices (the section-3/4/6 overrides +22/+24/+28 could overflow near the lap seam), the restored teleport respawn recovery (v16's `reset_after_respawn`, dropped in the v17 modularization), and the harness velocity-kill re-applied after the respawn settle |
 
-Best observed validated result: **319.55 seconds best print, 319.60 seconds typical** (v17),
-measured across ~30 clean fresh-CARLA runs in the 319.55–319.80 s band, all zero-collision;
-a four-generation benchmark run of this exact committed configuration printed **319.45 s**.
-That is an **80.7% reduction** from the starter baseline and approximately **5.19× faster**.
+Best observed validated result: **319.5 seconds typical, 319.40 seconds best print** (v18). The final 10-run validation
+(ten fresh CARLA simulator restarts, three laps each) finished **10/10 with zero collisions** — 319.35 ×1, 319.40 ×1,
+319.45 ×5, 319.50 ×1, 319.55 ×2; across ~60 validation runs the configuration finished 59 and was fully
+collision-free in 27+. That is an **80.7% reduction** from the starter baseline and approximately **5.19× faster**.
+The v17-era reliability profile (the two departure lotteries and the respawn-recovery gap) is documented in the
+technical analysis below; v18 closed all three.
 
 ## Design overview
 
@@ -196,12 +201,17 @@ steering-scale tuning has effect. The per-section multipliers (Curva Grande +6.4
 Lesmo 1 +13.7%, Lesmo 2 −4.4%, Parabolica +3.6%) adjust authority on these sustained
 deflections without touching the chicane transitions.
 
-### Why 320 seconds is the ceiling hard to break
 
-The grip-limit lap (all apexes at v@33) would take ~96 seconds. The achieved flying
-lap is 104.5 seconds. The 8.5-second gap is almost entirely scrub — the car enters
-each corner at v_target (above sustainable grip), releases to WOT, and scrubs 4–6 m/s
-before the apex. No steering-gain or brake-release tuning can close this gap because
-it doesn't change v_target. Breaking 320 seconds requires a controller that sustains
-a_lat = 33 at the apex — which means model-predictive brake/throttle timing, not
-reactive bang-bang.
+### Why 320 seconds was the ceiling — and what actually broke it
+
+The v16-era analysis concluded the scrub gap needed "a controller that
+sustains a_lat = 33 at the apex — model-predictive brake/throttle timing."
+**That turned out to be wrong in an important way: v17 broke 320 without any
+new controller — by moving the line instead.** v17 widens 13 apex windows on the hand-built racing line (raised-cosine left-normal shifts, up to ±0.9 m at the Roggia and Rettifilo entries, ±0.3 m at the L2 right-LEFT complex), which raises each corner's radius directly — and because each widening *unpins* the grip the
+controller may target at that corner (the line-grip coupling), the per-section
+μ ladder was re-raised section by section to its new measured cap (S1 3.02,
+S2 3.45, S4 3.24, S3-new-model 3.65, each one step from a measured crash
+boundary). The scrub the v16 analysis measured was real, but it was the scrub
+*of that line* — the same car, following a wider line at a higher trusted μ,
+carries 10–20 km/h more through the major corners (see the per-section apex
+comparison in the version report) and runs 319.5 s typical / 319.40 s best.

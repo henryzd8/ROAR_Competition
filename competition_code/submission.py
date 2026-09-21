@@ -393,6 +393,22 @@ class RoarCompetitionSolution:
         vehicle_velocity_norm = np.linalg.norm(vehicle_velocity)
         current_speed_kmh = vehicle_velocity_norm * 3.6
 
+        # --- teleport recovery (ported from v16) ---
+        # At 20 Hz even a 300 km/h car moves ~4.2 m/tick; the runner's
+        # hard-collision respawn teleports the car back to spawn in one step.
+        # Without recovery the waypoint cursor stays pinned near the crash
+        # site (filter_waypoints only searches 120 forward), the section
+        # state goes stale, and average_point's unmodded section overrides
+        # (the +22/+24/+28 below) can then throw IndexError — which is how
+        # a single graze became a DNF (run 6 of the 10x validation).
+        if self.previous_location is not None:
+            position_jump = float(
+                np.linalg.norm(vehicle_location[:2] - self.previous_location[:2])
+            )
+            if position_jump > 26.0:
+                print(f"[RESPAWN] jump {position_jump:.1f} m detected at tick {self.num_ticks}")
+                self.reset_after_respawn(vehicle_location)
+
         # Find the waypoint closest to the vehicle
         self.current_waypoint_idx = filter_waypoints(
             vehicle_location, self.current_waypoint_idx, self.maneuverable_waypoints
@@ -579,8 +595,48 @@ loc: ({vehicle_location[0]:.2f}, {vehicle_location[1]:.2f}) wp({wpl[0]:.1f}, {wp
 # Steer: {control['steer']:.10f} \n"
 #                 )
 
+        self.previous_location = vehicle_location
         await self.vehicle.apply_action(control)
         return control
+
+    def reset_after_respawn(self, vehicle_location):
+        """Reconstruct position-dependent state after a runner teleport.
+
+        The runner's respawn teleports the car back to spawn without
+        recreating this solution. filter_waypoints only searches 120
+        waypoints forward from the stale cursor, so without this reset the
+        cursor stays pinned near the crash site, the section state goes
+        stale, and the unmodded section-3/4/6 lookahead overrides in
+        average_point can throw IndexError (observed: run 6 of the 10x
+        validation - a Lesmo graze turned into a DNF).
+        """
+        # global nearest-waypoint search (filter_waypoints is forward-bounded)
+        dists = np.linalg.norm(
+            np.array([w.location[:2] for w in self.maneuverable_waypoints])
+            - vehicle_location[:2], axis=1
+        )
+        self.current_waypoint_idx = int(dists.argmin())
+        # re-derive the section from the recovered position (wrap-aware)
+        idx = self.current_waypoint_idx
+        if idx >= self.section_indeces[0] or idx < self.section_indeces[1]:
+            self.current_section = 0
+        else:
+            for k in range(len(self.section_indeces) - 1, 0, -1):
+                if idx >= self.section_indeces[k]:
+                    self.current_section = k
+                    break
+        # WaypointLine's local-search cursor is equally stale
+        self.waypoint_line.prev_index = int(
+            np.argmin(np.linalg.norm(
+                np.array(self.waypoint_line.line_locations)[:, :2]
+                - vehicle_location[:2], axis=1
+            ))
+        )
+        # latches from the pre-crash lap must not leak
+        self.previous_brake = False
+        print(f"[RESPAWN] recovered -> wp {self.current_waypoint_idx} "
+              f"section {self.current_section} "
+              f"lineidx {self.waypoint_line.prev_index}")
 
     def get_lookahead_value(self, speed):
         """
@@ -684,18 +740,18 @@ loc: ({vehicle_location[0]:.2f}, {vehicle_location[1]:.2f}) wp({wpl[0]:.1f}, {wp
         if self.current_section == 0:
             num_points = round(lookahead_value * 1.5)
         if self.current_section == 3:
-            next_waypoint_index = self.current_waypoint_idx + 22
+            next_waypoint_index = (self.current_waypoint_idx + 22) % len(self.maneuverable_waypoints)
             num_points = 35
         if self.current_section == 4:
             num_points = lookahead_value + 5
-            next_waypoint_index = self.current_waypoint_idx + 24
+            next_waypoint_index = (self.current_waypoint_idx + 24) % len(self.maneuverable_waypoints)
         if self.current_section == 5:
             # num_points = round(lookahead_value * 1.1)
             num_points = lookahead_value
         if self.current_section == 6:
             num_points = lookahead_value
             # num_points = 5
-            next_waypoint_index = self.current_waypoint_idx + 28
+            next_waypoint_index = (self.current_waypoint_idx + 28) % len(self.maneuverable_waypoints)
         if self.current_section == 7:
             # Jolt between sections 6 and 7 likely due to the differences in lookahead values and steering multipliers. 
             num_points = round(lookahead_value * 1.25)
