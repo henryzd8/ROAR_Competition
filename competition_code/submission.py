@@ -358,7 +358,7 @@ class RoarCompetitionSolution:
         #     self.section_indeces.append(
         #         findClosestIndex(i, self.maneuverable_waypoints)
         #     )
-        self.section_indeces = [2611, 322, 557, 739, 1158, 1317, 1516, 1881, 1944, 2359]
+        self.section_indeces = [2611, 322, 557, 739, 1158, 1317, 1516, 1881, 1944, 2359, 2770]
 
         print(f"True total length: {len(self.maneuverable_waypoints) * 3}")
         print(f"1 lap length: {len(self.maneuverable_waypoints)}")
@@ -738,6 +738,13 @@ loc: ({vehicle_location[0]:.2f}, {vehicle_location[1]:.2f}) wp({wpl[0]:.1f}, {wp
 
         # Section specific tuning
         if self.current_section == 0:
+            num_points = round(lookahead_value * 1.5)
+        if self.current_section == 10:
+            # The section-10 sweep CLOSED at the inherited parameters
+            # (2026-09-21): mu 3.10/3.00 lost or tied vs 3.05; the
+            # average-point window x1.3/x1.7 both neutral vs x1.5. The
+            # num_points override is kept as section 0's twin (x1.5) -
+            # it is section 10's own measured optimum.
             num_points = round(lookahead_value * 1.5)
         if self.current_section == 3:
             next_waypoint_index = (self.current_waypoint_idx + 22) % len(self.maneuverable_waypoints)
