@@ -552,13 +552,6 @@ class ThrottleController:
 
         if current_section == 0:
             mu = 3.05
-        if current_section == 10:
-            # 2026-09-21: the S0 split - section 10 is the S/F straight +
-            # Rettifilo approach (formerly the tail of section 0).
-            # T10-A (mu 3.10): +0.20-0.25 s - REJECTED (the Rettifilo wall
-            # mismatch punishes the late brake). T10-B (mu 3.00): neutral.
-            # mu stays at the inherited 3.05 - the measured local optimum.
-            mu = 3.05
         if current_section == 1:
             # 2026-09-15: 2.97 -> 3.02 — the sec-1 widening (0.5 -> 0.8)
             # unpins the grip (the line-grip coupling); 3.03 crash-loops on
