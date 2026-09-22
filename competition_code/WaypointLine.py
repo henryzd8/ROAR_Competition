@@ -62,7 +62,7 @@ def _widen_specs():
                "2790:2860:-0.3,2860:2900:0.3,"
                "2890:2950:0.25,"
                "2915:2985:0.3,2985:3055:-0.3,"
-               "1850:1935:-0.15")
+               "1850:1935:-0.25")
     out = []
     for part in os.environ.get("ROAR_WIDEN", default).split(","):
         bits = part.split(":")

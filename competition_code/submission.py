@@ -501,6 +501,11 @@ class RoarCompetitionSolution:
             else:
                 steerMultiplier *= 1
                 self.s3_mult = 1
+            # J2: the lesmo1-entry lobe zone (racing 1850-1935 = maneuverable
+            # ~893-935) - extra steering authority to track the deepened
+            # counter-lobe.
+            if 893 <= self.current_waypoint_idx <= 935:
+                steerMultiplier *= 1.1
 
         if self.current_section == 4:
             steerMultiplier = min(1.45, steerMultiplier * 1.65)
