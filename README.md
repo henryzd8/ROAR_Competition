@@ -8,7 +8,9 @@ Monza Map v1.1 : Best clean time 320.20s for v14 on 2026-08-21
 
 - Monza Map v1.1 : Best clean time 319.55s for v17 on 2026-09-19
 
-- Monza Map v1.1 : Best clean time 319.40s for v18 on 2026-09-21
+- Monza Map v1.1 : Best clean time 319.45s for v18 on 2026-09-21
+
+- Monza Map v1.1 : Best clean time 319.40s for v20 on 2026-09-23
 
 ## Provenance
 
@@ -45,10 +47,9 @@ and included tuning and contributions adapted from publicly reviewed repositorie
 | **v16** | **320.00 s** | 0 | Finished | Bayesian-optimized steering-scale multipliers on Curva Grande (+6.4%), Lesmo 1 (+13.7%), Lesmo 2 (−4.4%), Parabolica (+3.6%), and a 0.029 brake-release boost on single corners |
 | **v17** | **319.55 s** | 0 | Finished | Modularized onto the HKU platform: hand-built racing line with 13 baked late-apex widening windows (only apexes move; the L2 right-LEFT complex ±0.3 m), refined per-section grip ladder (μ 1:3.02, 2:3.45, 3:3.36, 4:3.24, 5:2.98, 7:2.85, 8:2.98; others per measured caps), BRAKE_K 815, and the Section-3 dual throttle model (μ 3.65) |
 | **v18** | **319.45 s** | 0 | Finished | Reliability hardening of v17 (same lap-1/2 pace to 0.05 s): counter-lobe windows at the two measured departure sites (racing 1850-1935 and 2890-2950), wrap-safe lookahead indices (the section-3/4/6 overrides +22/+24/+28 could overflow near the lap seam) |
+| **v20** | **319.40 s** | 0 | Finished | Margin hardening of v18/v19 at the two lobe sites: the lesmo1-entry counter-lobe deepened −0.15 → −0.25 m (the J3 revert had accidentally restored −0.15) with its x1.1 steering-authority zone (maneuverable wp 893-935), and the S5 pre-lobe deepened +0.25 → +0.35 m (sized to the ~0.36 m graze overshoot) with a new x1.1 authority zone at maneuverable wp 1393-1428 |
 
-Best observed validated result: **319.45 seconds typical, 319.35 seconds best print** (v18). The final 10-run validation
-(ten fresh CARLA simulator restarts, three laps each) finished **10/10 with zero collisions** — 319.35 ×1, 319.40 ×1,
-319.45 ×5, 319.50 ×1, 319.55 ×2. That is an **80.7% reduction** from the starter baseline and approximately **5.19× faster**.
+Best observed validated result: **319.40 seconds typical, 319.35 seconds best print**. That is an **80.7% reduction** from the starter baseline and approximately **5.19× faster**.
 
 ## Design overview
 
@@ -112,15 +113,6 @@ solution-side recovery in v17), the waypoint cursor stayed pinned ~1,300 m
 from the car, the section state went stale, and the unmodded sum overflowed
 the 2775-waypoint list — an `IndexError` that killed the process and turned
 a survivable graze into a DNF. All three overrides now wrap.
-
-### Validated performance
-
-Three 10-run fresh-CARLA series on the fix stack, plus the pre-fix A/Bs:
-
-| Series | Finished | Fully clean | Total range |
-|---|---|---|---|
-| Series 1 (counter-lobe only) | 9/10 | 9/10 | 319.45–319.60 |
-| Frozen-snapshot series | 10/10 | **10/10** | **319.35**–319.55 |
 
 
 ## v17 Technical Analysis

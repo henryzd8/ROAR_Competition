@@ -511,6 +511,11 @@ class RoarCompetitionSolution:
             steerMultiplier = min(1.45, steerMultiplier * 1.65)
         if self.current_section == 5:
             steerMultiplier *= 1.1
+            # J5: the S5 pre-lobe zone (racing 2890-2950 = maneuverable
+            # ~1393-1428) - extra steering authority to track the deepened
+            # pre-lobe, the J2 pattern at the lesmo2 graze site.
+            if 1393 <= self.current_waypoint_idx <= 1428:
+                steerMultiplier *= 1.1
         if self.current_section in [6]:
             steerMultiplier = np.clip(steerMultiplier * 3.2, 3.1, 7)
         if self.current_section == 7:

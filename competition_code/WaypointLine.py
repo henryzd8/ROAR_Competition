@@ -54,15 +54,39 @@ def _widen_specs():
     #          wall ~0.3 m past the clean runs' +4.8 m.  The -0.15 lobe
     #          restores that margin (A/B: the same crash tick now passes;
     #          cost +0.05 s on laps 1/2).
+    #   2026-09-22  J2: deepened -0.15 -> -0.25 (more margin at the same
+    #          site) + the x1.1 steering-authority zone in submission.py
+    #          (maneuverable wp 893-935). Validated 13/13 clean. The J3
+    #          revert (2026-09-22) accidentally restored -0.15; restored
+    #          2026-09-23 after the dedicated v18-vs-v19 series (pace tie;
+    #          the site's lottery fired once on the -0.15 side).
+    #   2026-09-23  J5: the S5 pre-lobe deepened +0.25 -> +0.35 (the graze
+    #          overshoot at the site was ~0.36 m) + the x1.1 steering-
+    #          authority zone in submission.py (maneuverable wp 1393-1428)
+    #          - the J2 pattern at the second lobe site.
+    #   2026-09-23  J6: the L2-entry opening lobe -0.25 at 2860-2916. The
+    #          tracking audit (corrected to true line-index space) shows
+    #          the car runs 1.2-2.1 m RIGHT of plan (wide/outside) through
+    #          the left-hander at ~56% ceiling util - the plan lags the
+    #          car; formalizing the wider radius raises the mu-governed
+    #          target speed. Peaks before the graze site (2919+) so the
+    #          J5 pre-lobe margin is untouched. 3-run screen first.
+    #   2026-09-23  J6 VERDICT: REJECTED after 1 screen run - the lobe
+    #          shifted the approach into the S5 graze site and the
+    #          deterministic graze tick (t=166.7, idx 2923, impulse 243)
+    #          fired, cascading 3 collisions. The L2-entry wide trace and
+    #          the graze-site margin are the same metre of track: the
+    #          entry CANNOT be opened without consuming the pre-lobe's
+    #          protection. The zone is closed at the J5-validated shape.
     default = ("1313:1393:0.9,1393:1473:-0.9,"
                "883:963:-0.8,963:1043:0.8,"
                "4036:4116:0.5,4116:4196:-0.5,"
                "1688:1768:0.3,1768:1848:-0.3,"
                "1790:1815:0.15,"
                "2790:2860:-0.3,2860:2900:0.3,"
-               "2890:2950:0.25,"
+               "2890:2950:0.35,"
                "2915:2985:0.3,2985:3055:-0.3,"
-               "1850:1935:-0.15")
+               "1850:1935:-0.25")
     out = []
     for part in os.environ.get("ROAR_WIDEN", default).split(","):
         bits = part.split(":")
