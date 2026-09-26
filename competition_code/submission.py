@@ -491,6 +491,13 @@ class RoarCompetitionSolution:
         if self.current_waypoint_idx in [802, 803, 804]:
             self.previous_brake = False
 
+        if self.current_section == 1:
+            # TY-B: x1.15 steering authority on section 1 (the Rettifilo
+            # chicane + exit) - rotates the car back to the straight sooner
+            # at the exit (the yaw-error zone 1000-1100 drops 5.06 -> 4.55
+            # deg). Validated 10 pairs fresh-CARLA: B won 9/9 clean pairs,
+            # paired deltas mean -0.256 s, B median 319.25 vs 319.55.
+            steerMultiplier *= 1.15
         if self.current_section == 2:
             steerMultiplier *= 1.2
         if self.current_section in [3]:
