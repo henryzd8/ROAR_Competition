@@ -1,15 +1,19 @@
-"""C3 site-1 (Rettifilo exit) deviation profile - GENERATED, do not hand-edit.
+"""C3 EXTENDED profile (site 1 + blend-tail zone, one gate) - GENERATED.
 
-Regenerate with versions_benchmark/c3_build_profiles.py.  Index i corresponds
-to maneuverable current_waypoint_idx = 366 + i; entries 999.0 had no clean
-lap-1 cursor visit and disable the trigger at that idx.  herr = heading
-(previous_location -> location) minus the ring yaw at the cursor, degrees,
-wrapped to (-180, 180]; cte = signed lateral offset from ring[idx] along its
-left normal, metres (positive left).  Both are the per-idx lap-1 means over
-the 14 clean v21 runs (see module docstring of c3_build_profiles.py).
+Regenerate with versions_benchmark/c3_build_profiles_ext.py.  Index i
+corresponds to maneuverable current_waypoint_idx = 366 + i; entries 999.0
+had no clean lap-1 cursor visit and disable the trigger at that idx.
+herr = heading (previous_location -> location) minus the ring yaw at the
+cursor, degrees, wrapped; cte = signed lateral offset from ring[idx]
+along its left normal, metres (positive left).  Per-idx lap-1 means over
+the 14 clean v21 runs.  Gate covers the site-1 departure window AND the
+blend-tail escape corridor (contact at wp ~547-551 in the v30b harness).
+
+Provenance: fires on all 6 departure captures (3x v28 exit + 3x v30b
+downstream), clean lap-1 false fires: see validation print at build time.
 """
 
-C3_SITE1_GATE = (366, 473)
+C3_SITE1_GATE = (366, 507)
 C3_SITE1_HERR = (
     999.0, -0.235, -0.260, 999.0, -0.231, -0.256, 999.0, +0.075,
     999.0, +0.389, -0.031, 999.0, -0.086, -0.077, 999.0, -0.101,
@@ -24,7 +28,11 @@ C3_SITE1_HERR = (
     +0.702, -0.652, -1.725, +0.000, -0.426, +0.678, +0.843, +0.302,
     +1.201, -0.268, -2.324, -4.352, -5.198, -5.278, -4.953, -5.936,
     -6.874, -6.586, -6.799, -7.511, -10.079, -11.109, -10.174, -8.235,
-    -6.499, -4.449, -2.928, -2.867,
+    -6.499, -4.449, -2.928, -2.867, -0.814, +0.145, -0.840, +1.204,
+    +1.605, +3.161, +4.997, +4.373, +5.540, +6.101, +5.542, +4.702,
+    +5.074, +4.397, +2.629, +0.952, -0.418, -1.224, -1.795, -2.184,
+    -2.820, -3.470, -3.428, -2.871, -2.246, -1.862, -1.497, -1.489,
+    -1.085, -0.238, +0.421, +0.710, +1.455, +1.836,
 )
 C3_SITE1_CTE = (
     999.0, +0.064, +0.048, 999.0, +0.036, +0.021, 999.0, +0.028,
@@ -40,5 +48,9 @@ C3_SITE1_CTE = (
     +2.677, +2.623, +2.539, +2.538, +2.541, +2.566, +2.590, +2.610,
     +2.626, +2.561, +2.397, +2.159, +1.936, +1.613, +1.314, +1.047,
     +0.772, +0.398, -0.016, -0.368, -0.782, -1.157, -1.453, -1.671,
-    -1.872, -2.010, -2.144, -2.217,
+    -1.872, -2.010, -2.144, -2.217, -2.177, -2.135, -2.109, -2.003,
+    -1.896, -1.728, -1.512, -1.214, -0.815, -0.537, -0.342, -0.154,
+    +0.048, +0.202, +0.362, +0.441, +0.431, +0.404, +0.373, +0.322,
+    +0.199, +0.063, -0.001, -0.053, -0.090, -0.124, -0.157, -0.219,
+    -0.236, -0.202, -0.159, -0.102, -0.015, +0.066,
 )
