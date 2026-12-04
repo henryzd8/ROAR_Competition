@@ -37,6 +37,13 @@ MU_SECTION = _env_sections("ROAR_MU_SECTION")
 # brake-pulse latching quantizes it — KB 800 costs +0.55 s).  KB down was
 # never tested by the original tuning (only 835/860/900 up — all DNF).
 BRAKE_K = _env_float("ROAR_BRAKE_K", 815.0)
+# Per-section brake-authority overrides (same knob pattern as MU_SECTION).
+# BRAKE_K sets how LATE the car brakes (the effective deceleration assumed in
+# the approach curve); raising it brakes later.  GLOBAL raises are falsified
+# (835/860/900 all DNF - chicane entries overshoot); the open cell is the
+# straight-approach sections only, chicanes frozen at 815.  Unset in
+# competition -> no-op.  Example: ROAR_BRAKE_K_SEC="9:830,8:820"
+BRAKE_K_SECTION = _env_sections("ROAR_BRAKE_K_SEC")
 
 # Corner speed is exhausted - every section is a straight plus a single corner,
 # so `mu` only acts over ~150 m and sections 2/6 DNF the moment it moves.  What
@@ -185,13 +192,13 @@ class ThrottleController:
         far_distance = self.target_distance[self.far_index]
         speed_data = []
         speed_data.append(
-            self.speed_for_turn(1, r1, close_distance, target_speed1, current_speed)
+            self.speed_for_turn(1, r1, close_distance, target_speed1, current_speed, current_section)
         )
         speed_data.append(
-            self.speed_for_turn(2, r2, mid_distance, target_speed2, current_speed)
+            self.speed_for_turn(2, r2, mid_distance, target_speed2, current_speed, current_section)
         )
         speed_data.append(
-            self.speed_for_turn(3, r3, far_distance, target_speed3, current_speed)
+            self.speed_for_turn(3, r3, far_distance, target_speed3, current_speed, current_section)
         )
 
         if current_speed > 100:
@@ -206,7 +213,7 @@ class ThrottleController:
                 )
                 target_speed4 = self.get_target_speed(r4, current_section)
                 speed_data.append(
-                    self.speed_for_turn(4, r4, close_distance, target_speed4, current_speed)
+                    self.speed_for_turn(4, r4, close_distance, target_speed4, current_speed, current_section)
                 )
 
             r5 = self.get_radius(
@@ -218,7 +225,7 @@ class ThrottleController:
             )
             target_speed5 = self.get_target_speed(r5, current_section)
             speed_data.append(
-                self.speed_for_turn(5, r5, close_distance, target_speed5, current_speed)
+                self.speed_for_turn(5, r5, close_distance, target_speed5, current_speed, current_section)
             )
 
         update = self.select_speed(speed_data)
@@ -413,7 +420,8 @@ class ThrottleController:
         return throttle
 
     def speed_for_turn(
-        self, name, r, distance: float, target_speed: float, current_speed: float
+        self, name, r, distance: float, target_speed: float, current_speed: float,
+        current_section: int = None,
     ):
         """Generates a SpeedData object with the target speed for the far
 
@@ -431,8 +439,13 @@ class ThrottleController:
         # deceleration in this "how fast may I be, `distance` before a corner
         # that needs `target_speed`" curve.  Raising it brakes later.  Exposed
         # so it can be tuned against a live server; default 825 is unchanged.
+        # BRAKE_K_SECTION (ROAR_BRAKE_K_SEC) overrides it per section; unset
+        # -> global BRAKE_K (the competition default).
         d = (1 / 675) * (target_speed**2) + distance
-        max_speed = math.sqrt(BRAKE_K * d)
+        brake_k = BRAKE_K
+        if current_section is not None and current_section in BRAKE_K_SECTION:
+            brake_k = BRAKE_K_SECTION[current_section]
+        max_speed = math.sqrt(brake_k * d)
         return SpeedData(distance, current_speed, target_speed, max_speed, name, r)
 
     def get_next_interesting_waypoints(self, current_location, more_waypoints):

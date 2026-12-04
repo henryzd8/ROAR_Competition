@@ -17,6 +17,14 @@ from WaypointLine import WaypointLine
 from SectionStats import SectionStats
 import atexit
 
+# Optional per-run data dumper (sensor images + telemetry).  Active only
+# with ROAR_DUMP=1 in the environment; frozen version dirs without
+# sensor_dump.py keep working unchanged.
+try:
+    from sensor_dump import SensorDumper
+except ImportError:
+    SensorDumper = None
+
 # from scipy.interpolate import interp1d
 
 useDebug = False
@@ -101,6 +109,37 @@ def _float_sections(name):
 
 
 SHIFT_SECTION = _float_sections("ROAR_SHIFT_SECTION")
+
+# --- v28: smoothing-aware lookahead -----------------------------------
+# The line is kink-smoothed (delta_v28) inside three windows; through the
+# same windows the pure-pursuit target is pulled NEARER the car (lookahead
+# x KINK_LOOKAHEAD, cosine-blended over KINK_BLEND waypoints at each edge)
+# so the steering target sits where the plan's heading rate is flattest.
+# Outside the windows the scale is exactly 1.0 and the controller is the
+# shipped v21 one.  The throttle's get_lookahead_index is NOT scaled - the
+# speed controller must see identical radii.
+KINK_LOOKAHEAD = float(os.environ.get("ROAR_KINK_LOOKAHEAD", 0.70))
+KINK_BLEND = int(float(os.environ.get("ROAR_KINK_BLEND", 20)))
+KINK_WINDOWS_WP = ((445, 484), (799, 862), (1269, 1371))
+
+
+def _kink_scale(idx):
+    """Raised-cosine lookahead multiplier: 1.0 outside the kink windows,
+    KINK_LOOKAHEAD deep inside, cosine blend over KINK_BLEND waypoints at
+    each edge."""
+    for w0, w1 in KINK_WINDOWS_WP:
+        if w0 - KINK_BLEND <= idx <= w1 + KINK_BLEND:
+            if idx < w0:
+                f = (idx - (w0 - KINK_BLEND)) / float(KINK_BLEND)
+            elif idx > w1:
+                f = ((w1 + KINK_BLEND) - idx) / float(KINK_BLEND)
+            else:
+                return KINK_LOOKAHEAD
+            f = min(1.0, max(0.0, f))
+            return 1.0 - (1.0 - KINK_LOOKAHEAD) * 0.5 * (
+                1.0 - math.cos(math.pi * f))
+    return 1.0
+
 
 # Two hand-placed brake events sit outside the speed controller entirely: one
 # at waypoint 800 (section 3, the longest section at 331 ticks) and one at
@@ -330,6 +369,18 @@ class RoarCompetitionSolution:
         global _SOLUTION
         _SOLUTION = self
 
+        # Optional dumper, created here (not in initialize) on purpose: the
+        # runners run their 20 warm-up world steps AFTER constructing this
+        # solution, so cameras attached now have their first frames before
+        # the loop's first receive_observation gather (a frameless camera
+        # would spin that gather forever in synchronous mode).
+        self.dumper = None
+        if SensorDumper is not None:
+            try:
+                self.dumper = SensorDumper.from_env(self)
+            except Exception as _e:
+                print(f"[dump] not enabled ({_e})")
+
     async def initialize(self) -> None:
         # NOTE waypoints are changed through this line
         self.maneuverable_waypoints = (
@@ -375,6 +426,10 @@ class RoarCompetitionSolution:
             vehicle_location, self.current_waypoint_idx, self.maneuverable_waypoints
         )
         self.previous_location = vehicle_location
+
+        # the driven line is final here - hand it to the dumper for line.npz
+        if self.dumper is not None:
+            self.dumper.write_line(self.maneuverable_waypoints, self.section_indeces)
 
 
     async def step(self) -> None:
@@ -441,6 +496,7 @@ class RoarCompetitionSolution:
                   f"{bar}")
 
         nextWaypointIndex = self.get_lookahead_index(current_speed_kmh)
+        self._kink_scale = _kink_scale(self.current_waypoint_idx)
         waypoint_to_follow = self.next_waypoint_smooth(current_speed_kmh, vehicle_location)
         waypoint_to_follow_location = waypoint_to_follow.location
         snap_to_line_location = self.waypoint_line.get_next_waypoint_location(waypoint_to_follow.location)
@@ -613,6 +669,10 @@ loc: ({vehicle_location[0]:.2f}, {vehicle_location[1]:.2f}) wp({wpl[0]:.1f}, {wp
 #                 )
 
         self.previous_location = vehicle_location
+        if self.dumper is not None:
+            self.dumper.on_step(self, control, speed_data, steer_control,
+                                steerMultiplier, waypoint_to_follow_location,
+                                nextWaypointIndex)
         await self.vehicle.apply_action(control)
         return control
 
@@ -715,21 +775,21 @@ loc: ({vehicle_location[0]:.2f}, {vehicle_location[1]:.2f}) wp({wpl[0]:.1f}, {wp
         if self.current_section == 3:
             kdd = 0.25
             distance = kdd * current_speed
-            distance = np.clip(distance, 44, 70)
+            distance = np.clip(distance, 44, 70) * self._kink_scale
             location, _ = self.waypoint_line.get_lookahead_location(vehicle_location, distance)
             point = roar_py_interface.RoarPyWaypoint(location, roll_pitch_yaw=np.ndarray([0, 0, 0]), lane_width=0.0)
             return point
         if self.current_section in [5, 7]:
             kdd = 0.25
             distance = kdd * current_speed
-            distance = np.clip(distance, 30, 70)
+            distance = np.clip(distance, 30, 70) * self._kink_scale
             location, _ = self.waypoint_line.get_lookahead_location(vehicle_location, distance)
             point = roar_py_interface.RoarPyWaypoint(location, roll_pitch_yaw=np.ndarray([0, 0, 0]), lane_width=0.0)
             return point
         if self.current_section in [6]:
             kdd = 0.28
             distance = kdd * current_speed
-            distance = np.clip(distance, 30, 70)
+            distance = np.clip(distance, 30, 70) * self._kink_scale
             location, _ = self.waypoint_line.get_lookahead_location(vehicle_location, distance)
             point = roar_py_interface.RoarPyWaypoint(location, roll_pitch_yaw=np.ndarray([0, 0, 0]), lane_width=0.0)
             return point
@@ -778,6 +838,19 @@ loc: ({vehicle_location[0]:.2f}, {vehicle_location[1]:.2f}) wp({wpl[0]:.1f}, {wp
 
         if self.current_section in AVG_SECTION:
             num_points = AVG_SECTION[self.current_section]
+
+        # v28: inside a kink window, scale the steering lookahead count and
+        # the averaging count with the same cosine (the throttle's
+        # get_lookahead_index above is untouched).  Gated on the scale so
+        # the section-3/4/6 tuned lookahead overrides and section 9's
+        # num_points = 0 keep their shipped values everywhere else.
+        if self._kink_scale < 1.0:
+            next_waypoint_index = (
+                self.current_waypoint_idx
+                + max(4, int(round(lookahead_value * self._kink_scale)))
+            ) % len(self.maneuverable_waypoints)
+            if num_points >= 6:
+                num_points = max(6, int(round(num_points * self._kink_scale)))
 
         start_index_for_avg = (next_waypoint_index - (num_points // 2)) % len(
             self.maneuverable_waypoints
