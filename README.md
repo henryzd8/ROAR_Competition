@@ -1,6 +1,6 @@
 # ROAR_Competition
 
-[ROAR Simulation Racing Series](https://roar.berkeley.edu/simulation-racing/) — Summer 2026
+[ROAR Simulation Racing Series](https://roar.berkeley.edu/simulation-racing/) — Fall 2026
 
 - Monza Map v1.1 : Best clean time 320.20s for v14 on 2026-08-21
 
