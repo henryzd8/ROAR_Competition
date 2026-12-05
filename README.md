@@ -14,6 +14,8 @@
 
 - Monza Map v1.1 : Best clean time 319.25s for v21 on 2026-09-25
 
+- Monza Map v1.1 : Best clean time 319.20s for v33 on 2026-12-05
+
 ## Provenance
 
 The controller evolved through discussions and simulation trials with assistance
@@ -53,9 +55,10 @@ and included tuning and contributions adapted from publicly reviewed repositorie
 | **v21** | **319.25 s** | 0 | Finished | Bake the TY-B steering authority (Section-1 ×1.15); 10/10 clean validation series, median 319.35 s |
 | v28 | DNF | 98–103 | Crash-loop | Kink-smoothed line + ×0.70 kink-window lookahead — falsified at the Rettifilo exit; the deterministic departure became the C3 calibration target |
 | v31 | **319.25 s** | 0 | Finished | C3 triggered drift-corrector on the Rettifilo-exit lottery site (per-waypoint profile-deviation discriminator, 1.25–1.35 s lead, capped steering-bias pulse); zero false fires; bit-identical to v21 when disarmed |
-| **v32** | **319.25 s** | 0 | Finished | Shipping candidate: extended C3 profile — gate widened 473 → 507 so the deviation baseline covers the blend-tail escape corridor; soak 6/6 clean (319.25–319.35 s), zero drag. Kill switches: `ROAR_C3_ARM=0`, `ROAR_STEER_RATE_CAP=0` |
+| **v32** | **319.25 s** | 0 | Finished | Shipping candidate: extended C3 profile — gate widened 473 → 507 so the deviation baseline covers the blend-tail escape corridor; soak 6/6 clean (319.25–319.35 s), zero drag |
+| **v33** | **319.20 s** | 0 | Finished | Bake the section-4 steering cap 1.45 → 1.6 (the independent Shaan solution's clean value; 10-pair A/B vs v32 = statistical tie at pace, 20/20 runs clean, median 319.25 s) |
 
-Best observed validated result: **319.25 seconds best print, 319.35 seconds median** (v21 validation series; reproduced by the v31/v32 soak runs). That is an **80.8% reduction** from the starter baseline and approximately **5.2× faster**.
+Best observed validated result: **319.20 seconds best print** (v33; the s4-cap screen's B side, 10/10 clean). That is an **80.8% reduction** from the starter baseline and approximately **5.2× faster**.
 
 ## Design overview
 

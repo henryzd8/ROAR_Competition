@@ -645,7 +645,13 @@ class RoarCompetitionSolution:
                 steerMultiplier *= 1.1
 
         if self.current_section == 4:
-            steerMultiplier = min(1.45, steerMultiplier * 1.65)
+            # v33: the s4 steering cap 1.45 -> 1.6 (the independent Shaan
+            # solution's clean value on the narrow line).  10 interleaved
+            # A/B pairs fresh-CARLA vs v32: statistical tie at pace
+            # (paired mean -0.01 s, 3/3/4 split, all 20 runs clean);
+            # adopted for the deeper authority ceiling - the config's
+            # fastest observed print 319.20 (the screen's B side).
+            steerMultiplier = min(1.6, steerMultiplier * 1.65)
         if self.current_section == 5:
             steerMultiplier *= 1.1
             # J5: the S5 pre-lobe zone (racing 2890-2950 = maneuverable
